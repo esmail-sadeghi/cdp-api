@@ -41,4 +41,15 @@ public class TrunkService {
                 name.trim()
         );
     }
+
+    public List<TrunkEntity> findActiveByGroupType(String groupType) {
+        if (groupType == null || groupType.isBlank()) {
+            return List.of();
+        }
+
+        return trunkRepository.findByGroupTypeIgnoreCaseAndActiveTrue(
+                groupType.trim()
+        );
+    }
+
 }

@@ -21,6 +21,9 @@ public class ClickHouseConfig {
     @Value("${cdp.clickhouse.password}")
     private String password;
 
+    @Value("${cdp.clickhouse.driver-class-name:com.clickhouse.jdbc.ClickHouseDriver}")
+    private String driverClassName;
+
     @Bean(name = "clickHouseDataSource")
     public DataSource clickHouseDataSource() {
 
@@ -29,9 +32,7 @@ public class ClickHouseConfig {
         dataSource.setJdbcUrl(url);
         dataSource.setUsername(username);
         dataSource.setPassword(password);
-        dataSource.setDriverClassName(
-                "com.clickhouse.jdbc.ClickHouseDriver"
-        );
+        dataSource.setDriverClassName(driverClassName);
 
         dataSource.setMaximumPoolSize(10);
         dataSource.setMinimumIdle(2);

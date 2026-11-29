@@ -10,6 +10,7 @@ spring:
     password: ${DB_PASSWORD:30Dp@Pp$Ti30}
     driver-class-name: org.postgresql.Driver
     hikari:
+      pool-name: cdp-api-postgresql
       maximum-pool-size: 10
       minimum-idle: 2
       max-lifetime: 300000
@@ -21,7 +22,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
@@ -42,6 +43,12 @@ cdp:
   pagination:
     default-page-size: ${CDP_API_DEFAULT_PAGE_SIZE:50}
     max-page-size: ${CDP_API_MAX_PAGE_SIZE:1000}
+
+  reports:
+    storage-path: ${CDP_REPORT_STORAGE_PATH:./data/reports}
+    worker:
+      poll-interval-ms: ${CDP_REPORT_POLL_INTERVAL_MS:2000}
+      batch-size: ${CDP_REPORT_BATCH_SIZE:2000}
 
 logging:
   level:
