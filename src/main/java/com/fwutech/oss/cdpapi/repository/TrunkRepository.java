@@ -13,5 +13,6 @@ public interface TrunkRepository extends JpaRepository<TrunkEntity, Long> {
     List<TrunkEntity> findByCustomerId(Long customerId);
     List<TrunkEntity> findBySwitchId(Long switchId);
     List<TrunkEntity> findByTrunkNameContainingIgnoreCase(String trunkName);
+    List<TrunkEntity> findByGroupTypeIgnoreCaseAndActiveTrue(String groupType);
     boolean existsByTrunkId(Long trunkId);
 }
