@@ -4,6 +4,18 @@ server:
 spring:
   application:
     name: cdp-api
+  ai:
+    ollama:
+      base-url: ${AI_OLLAMA_BASE_URL:http://127.0.0.1:11434}
+      init:
+        pull-model-strategy: never
+      chat:
+        model: ${AI_OLLAMA_MODEL:qwen2.5:1.5b-instruct-q4_K_M}
+        keep-alive: 30m
+        temperature: 0.0
+        num-ctx: 1024
+        num-predict: 160
+        num-thread: 8
   datasource:
     url: ${DB_URL:jdbc:postgresql://192.168.106.45:5432/cdp}
     username: ${DB_USERNAME:cdp_app}
