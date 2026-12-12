@@ -88,7 +88,7 @@ public class OllamaClient {
             body.put("model", ollama.getModel());
             body.put("messages", messages);
             body.put("stream", false);
-            body.put("keep_alive", ollama.getKeepAlive());
+//          NO: keep_alive: ollama.getKeepAlive()
             body.put("options", modelOptions);
 
             String json = objectMapper.writeValueAsString(body);

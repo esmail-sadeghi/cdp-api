@@ -69,12 +69,13 @@ cdp:
       base-url: ${AI_OLLAMA_BASE_URL:http://127.0.0.1:11434}
       model: ${AI_OLLAMA_MODEL:qwen2.5:1.5b-instruct-q4_K_M}
       connect-timeout: 5s
-      request-timeout: 30s
+      request-timeout: 120s
       keep-alive: "-1"
       options:
         temperature: 0.0
-        num-ctx: 1024
-        num-predict: 160
+        num-ctx: 2048
+        num-predict: 512
+        num-thread: 8
 
 logging:
   level:

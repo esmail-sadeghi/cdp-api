@@ -20,9 +20,10 @@ public class AiProperties {
 
         public static class Options {
             private double temperature = 0.0;
-            private int numCtx = 1024;
-            private int numPredict = 160;
-            private int numThread = 4;
+            private int numCtx = 2048;
+            private int numPredict = 512;
+            private int numThread = 8;
+
 
             public double getTemperature() { return temperature; }
             public void setTemperature(double temperature) { this.temperature = temperature; }
