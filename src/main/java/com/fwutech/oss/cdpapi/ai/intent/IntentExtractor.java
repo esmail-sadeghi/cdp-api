@@ -72,6 +72,7 @@ public class IntentExtractor {
                 || text.contains("بیشتر از");
     }
 
+
     public InQueryIntent extract(String message) {
         String text = normalize(message).toLowerCase(Locale.ROOT);
 
@@ -83,29 +84,37 @@ public class IntentExtractor {
 
         InQueryIntent.Metric metric = detectMetric(text);
 
-        List<YearOccurrence> years = extractYears(text);
-        List<MonthOccurrence> months = extractMonthOccurrences(text);
-
-        if (years.isEmpty() && !months.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "ماه مشخص شده است، اما سال آن معلوم نیست. لطفاً سال هر ماه را هم مشخص کنید."
-            );
-        }
-
-        if (!years.isEmpty() && months.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "سال مشخص شده است، اما ماه مشخص نیست. لطفاً حداقل یک ماه را مشخص کنید."
-            );
-        }
-
-        List<PeriodRange> periods = buildPeriods(years, months);
-
         return new InQueryIntent(
                 metric,
-                periods,
+                extractPeriods(text),
                 extractTrunk(text),
                 extractDuration(text)
         );
+    }
+
+    public List<PeriodRange> extractPeriods(String message) {
+        String text = normalize(message).toLowerCase(Locale.ROOT);
+
+        List<YearOccurrence> years = extractYears(text);
+        List<MonthOccurrence> months = extractMonthOccurrences(text);
+
+        if (years.isEmpty() && months.isEmpty()) {
+            return List.of();
+        }
+
+        if (years.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "ماه مشخص شده است، اما سال آن معلوم نیست. لطفاً سال را مشخص کنید."
+            );
+        }
+
+        if (months.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "سال مشخص شده است، اما ماه مشخص نیست. لطفاً ماه را مشخص کنید."
+            );
+        }
+
+        return buildPeriods(years, months);
     }
 
     private InQueryIntent.Metric detectMetric(String text) {
