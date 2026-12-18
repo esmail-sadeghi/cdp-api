@@ -84,11 +84,6 @@ cdp:
     port: ${CLICKHOUSE_PORT:8123}
     database: ${CLICKHOUSE_DATABASE:cdp_repo}
     username: ${CLICKHOUSE_USERNAME:cdp_repo}
-
-
-
-
-
     password: ${CLICKHOUSE_PASSWORD:30Dp@Pp$Ti30}
     driver-class-name: ${CLICKHOUSE_DRIVER:com.clickhouse.jdbc.ClickHouseDriver}
 
