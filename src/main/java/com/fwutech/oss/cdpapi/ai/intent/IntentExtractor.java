@@ -1,9 +1,14 @@
 package com.fwutech.oss.cdpapi.ai.intent;
 
+import com.fwutech.oss.cdpapi.ai.intent.InQueryIntent.PeriodRange;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,11 +22,13 @@ public class IntentExtractor {
     }
 
     private static final Pattern YEAR_PATTERN =
-            Pattern.compile("(14\\d{2})");
+            Pattern.compile("(?<!\\d)(14\\d{2})(?!\\d)");
 
     private static final Pattern IN_PATTERN =
-            Pattern.compile("(?<![a-z0-9])in(?![a-z0-9])",
-                    Pattern.CASE_INSENSITIVE);
+            Pattern.compile(
+                    "(?<![a-z0-9])in(?![a-z0-9])",
+                    Pattern.CASE_INSENSITIVE
+            );
 
     private static final Pattern TRUNK_PATTERN =
             Pattern.compile("ترانک\\s+([^\\s،,.؟]+)");
@@ -29,16 +36,17 @@ public class IntentExtractor {
     private static final Pattern DURATION_PATTERN =
             Pattern.compile("(?:بالای|بیشتر\\s+از)\\s*(\\d+)\\s*دقیقه");
 
-    public String normalize(String message) {
-        if (message == null) {
-            return "";
-        }
+    private static final String[] MONTHS = {
+            "فروردین", "اردیبهشت", "خرداد", "تیر",
+            "مرداد", "شهریور", "مهر", "آبان",
+            "آذر", "دی", "بهمن", "اسفند"
+    };
 
-        return normalizeDigits(message.trim());
+    public String normalize(String message) {
+        return message == null ? "" : normalizeDigits(message.trim());
     }
 
     public boolean isSupportedQuestion(String message) {
-
         String text = normalize(message).toLowerCase(Locale.ROOT);
 
         if (!IN_PATTERN.matcher(text).find()) {
@@ -55,26 +63,17 @@ public class IntentExtractor {
             return false;
         }
 
-        boolean isCountQuestion =
-                text.contains("تعداد")
-                        || text.contains("چند");
-
-        boolean isDurationQuestion =
-                text.contains("مجموع دقایق")
-                        || text.contains("مجموع مدت")
-                        || text.contains("چند دقیقه");
-
-        boolean isThresholdQuestion =
-                text.contains("بالای")
-                        || text.contains("بیشتر از");
-
-        return isCountQuestion
-                || isDurationQuestion
-                || isThresholdQuestion;
+        return text.contains("تعداد")
+                || text.contains("چند")
+                || text.contains("مجموع دقایق")
+                || text.contains("مجموع مدت")
+                || text.contains("چند دقیقه")
+                || text.contains("بالای")
+                || text.contains("بیشتر از");
     }
 
-    public InQueryIntent extract(String message) {
 
+    public InQueryIntent extract(String message) {
         String text = normalize(message).toLowerCase(Locale.ROOT);
 
         if (!isSupportedQuestion(text)) {
@@ -85,40 +84,40 @@ public class IntentExtractor {
 
         InQueryIntent.Metric metric = detectMetric(text);
 
-        Integer year = extractYear(text);
-        Integer month = extractMonth(text);
-
-        if ((year == null) != (month == null)) {
-            throw new IllegalArgumentException(
-                    "برای فیلتر تاریخ، هم سال و هم ماه را مشخص کنید."
-            );
-        }
-
-        LocalDateTime from = null;
-        LocalDateTime to = null;
-
-        if (year != null) {
-            JalaliDateConverter.DateRange range =
-                    dateConverter.monthRange(year, month);
-
-            from = range.from();
-            to = range.to();
-        }
-
-        String trunk = extractTrunk(text);
-        Integer minDurationSeconds = extractDuration(text);
-
         return new InQueryIntent(
                 metric,
-                from,
-                to,
-                trunk,
-                minDurationSeconds
+                extractPeriods(text),
+                extractTrunk(text),
+                extractDuration(text)
         );
     }
 
-    private InQueryIntent.Metric detectMetric(String text) {
+    public List<PeriodRange> extractPeriods(String message) {
+        String text = normalize(message).toLowerCase(Locale.ROOT);
 
+        List<YearOccurrence> years = extractYears(text);
+        List<MonthOccurrence> months = extractMonthOccurrences(text);
+
+        if (years.isEmpty() && months.isEmpty()) {
+            return List.of();
+        }
+
+        if (years.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "ماه مشخص شده است، اما سال آن معلوم نیست. لطفاً سال را مشخص کنید."
+            );
+        }
+
+        if (months.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "سال مشخص شده است، اما ماه مشخص نیست. لطفاً ماه را مشخص کنید."
+            );
+        }
+
+        return buildPeriods(years, months);
+    }
+
+    private InQueryIntent.Metric detectMetric(String text) {
         if (text.contains("بالای") || text.contains("بیشتر از")) {
             return InQueryIntent.Metric.CALL_COUNT_ABOVE_DURATION;
         }
@@ -134,64 +133,144 @@ public class IntentExtractor {
         }
 
         throw new IllegalArgumentException(
-                "معیار موردنظر مشخص نیست. می‌توانید تعداد مکالمات یا مجموع دقایق را بپرسید."
+                "معیار مشخص نیست؛ تعداد مکالمات یا مجموع دقایق را مشخص کنید."
         );
     }
 
-    private Integer extractYear(String text) {
-
+    private List<YearOccurrence> extractYears(String text) {
+        List<YearOccurrence> result = new ArrayList<>();
         Matcher matcher = YEAR_PATTERN.matcher(text);
 
-        if (matcher.find()) {
-            return Integer.parseInt(matcher.group(1));
+        while (matcher.find()) {
+            result.add(new YearOccurrence(
+                    Integer.parseInt(matcher.group(1)),
+                    matcher.start(),
+                    matcher.end()
+            ));
         }
 
-        return null;
+        return result;
     }
 
-    private Integer extractMonth(String text) {
+    private List<MonthOccurrence> extractMonthOccurrences(String text) {
+        List<MonthOccurrence> result = new ArrayList<>();
 
-        if (text.contains("فروردین")) return 1;
-        if (text.contains("اردیبهشت")) return 2;
-        if (text.contains("خرداد")) return 3;
-        if (text.contains("تیر")) return 4;
-        if (text.contains("مرداد")) return 5;
-        if (text.contains("شهریور")) return 6;
-        if (text.contains("مهر")) return 7;
-        if (text.contains("آبان")) return 8;
-        if (text.contains("آذر")) return 9;
-        if (text.contains("دی")) return 10;
-        if (text.contains("بهمن")) return 11;
-        if (text.contains("اسفند")) return 12;
+        for (int monthIndex = 0; monthIndex < MONTHS.length; monthIndex++) {
+            String monthName = MONTHS[monthIndex];
+            int searchFrom = 0;
 
-        return null;
+            while (true) {
+                int position = text.indexOf(monthName, searchFrom);
+
+                if (position < 0) {
+                    break;
+                }
+
+                result.add(new MonthOccurrence(
+                        monthIndex + 1,
+                        monthName,
+                        position
+                ));
+
+                searchFrom = position + monthName.length();
+            }
+        }
+
+        result.sort(Comparator.comparingInt(MonthOccurrence::position));
+        return result;
+    }
+
+    private List<PeriodRange> buildPeriods(
+            List<YearOccurrence> years,
+            List<MonthOccurrence> months) {
+
+        if (years.isEmpty() || months.isEmpty()) {
+            return List.of();
+        }
+
+        List<PeriodRange> result = new ArrayList<>();
+        Set<String> addedPeriods = new LinkedHashSet<>();
+
+        int previousYearEnd = -1;
+
+        for (int yearIndex = 0; yearIndex < years.size(); yearIndex++) {
+            YearOccurrence year = years.get(yearIndex);
+
+            List<MonthOccurrence> assignedMonths = new ArrayList<>();
+
+            for (MonthOccurrence month : months) {
+                if (month.position() > previousYearEnd
+                        && month.position() < year.start()) {
+                    assignedMonths.add(month);
+                }
+            }
+
+            // ماه‌های بعد از آخرین سال، به همان سال متصل می‌شوند.
+            if (yearIndex == years.size() - 1) {
+                for (MonthOccurrence month : months) {
+                    if (month.position() > year.end()) {
+                        assignedMonths.add(month);
+                    }
+                }
+            }
+
+            for (MonthOccurrence month : assignedMonths) {
+                String key = year.value() + "-" + month.month();
+
+                if (!addedPeriods.add(key)) {
+                    continue;
+                }
+
+                JalaliDateConverter.DateRange range =
+                        dateConverter.monthRange(year.value(), month.month());
+
+                result.add(new PeriodRange(
+                        year.value(),
+                        month.month(),
+                        month.name() + " " + year.value(),
+                        range.from(),
+                        range.to()
+                ));
+            }
+
+            previousYearEnd = year.end();
+        }
+
+        if (result.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "ارتباط ماه‌ها با سال‌ها مشخص نیست. لطفاً ماه و سال را واضح‌تر بنویسید."
+            );
+        }
+
+        return List.copyOf(result);
     }
 
     private String extractTrunk(String text) {
-
         Matcher matcher = TRUNK_PATTERN.matcher(text);
-
-        if (matcher.find()) {
-            return matcher.group(1).trim();
-        }
-
-        return null;
+        return matcher.find() ? matcher.group(1).trim() : null;
     }
 
     private Integer extractDuration(String text) {
-
         Matcher matcher = DURATION_PATTERN.matcher(text);
 
-        if (matcher.find()) {
-            return Integer.parseInt(matcher.group(1)) * 60;
+        if (!matcher.find()) {
+            return null;
         }
 
-        return null;
+        try {
+            return Math.multiplyExact(
+                    Integer.parseInt(matcher.group(1)),
+                    60
+            );
+        } catch (ArithmeticException | NumberFormatException ex) {
+            throw new IllegalArgumentException(
+                    "مدت مکالمه واردشده معتبر نیست."
+            );
+        }
     }
 
     private String normalizeDigits(String text) {
-
-        StringBuilder result = new StringBuilder();
+        StringBuilder result = new StringBuilder(text.length());
 
         for (char ch : text.toCharArray()) {
             if (ch >= '۰' && ch <= '۹') {
@@ -205,4 +284,16 @@ public class IntentExtractor {
 
         return result.toString();
     }
+
+    private record YearOccurrence(
+            int value,
+            int start,
+            int end
+    ) {}
+
+    private record MonthOccurrence(
+            int month,
+            String name,
+            int position
+    ) {}
 }
